@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="id" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="google" content="notranslate">
+    <title>CBT Sumatif Akhir Semester - Bahasa Inggris</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Anti-Cheat Styles */
+        body {
+            user-select: none;
+            -webkit-user-select: none;
+            -ms-user-select: none;
+            -moz-user-select: none;
+            touch-action: manipulation;
+        }
+        
+        /* Custom Scrollbar for better UI */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+
+        /* Floating Camera */
+        #floating-camera {
+            touch-action: none; /* Prevent scrolling when dragging */
+            transition: box-shadow 0.2s;
+        }
+        
+        /* Modal overlay */
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans h-screen w-screen overflow-hidden" oncontextmenu="return false;">
+
+    <!-- APP CONTAINER -->
+    <div id="app" class="w-full h-full flex flex-col relative">
+        
+        <!-- 1. LOGIN PAGE -->
+        <div id="page-login" class="flex-1 flex items-center justify-center bg-blue-600 p-4 absolute inset-0 z-10">
+            <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+                <div class="text-center mb-8">
+                    <h1 class="text-2xl font-bold text-gray-800">CBT Anti-Cheat</h1>
+                    <p class="text-gray-500 mt-2">Sumatif Akhir Semester - B. Inggris</p>
+                </div>
+                <form id="login-form" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap</label>
+                        <input type="text" id="input-nama" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all" placeholder="Masukkan nama Anda">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Kelas</label>
+                        <select id="input-kelas" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                            <option value="" disabled selected>Pilih Kelas</option>
+                            <option value="9 A">9 A</option>
+                            <option value="9 B">9 B</option>
+                            <option value="9 C">9 C</option>
+                            <option value="9 D">9 D</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Token Ujian</label>
+                        <input type="text" id="input-token" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all" placeholder="Token: BING9 (Contoh)">
+                        <p class="text-xs text-red-500 mt-1" id="token-error" style="display:none;">Token salah!</p>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors shadow-md">Masuk</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. DEVICE CHECK PAGE -->
+        <div id="page-device" class="flex-1 flex flex-col items-center justify-center bg-gray-50 p-4 absolute inset-0 z-10 hidden">
+            <div class="bg-white rounded-2xl shadow-lg p-8 w-full max-w-lg text-center">
+                <h2 class="text-2xl font-bold mb-4">Persiapan Ujian</h2>
+                <p class="text-gray-600 mb-6">Ujian ini memerlukan akses Kamera dan Mikrofon untuk pengawasan. Layar akan dikunci dalam mode Fullscreen.</p>
+                
+                <div class="relative bg-gray-200 rounded-xl overflow-hidden mb-6 mx-auto w-64 h-48 flex items-center justify-center border-2 border-dashed border-gray-400">
+                    <video id="preview-video" autoplay muted playsinline class="object-cover w-full h-full hidden"></video>
+                    <div id="camera-status" class="text-gray-500 flex flex-col items-center">
+                        <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        Menunggu izin kamera...
+                    </div>
+                </div>
+
+                <div id="device-actions" class="space-y-3">
+                    <button id="btn-request-access" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-lg transition-colors">Berikan Izin Akses</button>
+                    <button id="btn-start-exam" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-lg transition-colors hidden shadow-lg shadow-green-500/30">Mulai Ujian (Fullscreen)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. EXAM PAGE -->
+        <div id="page-exam" class="flex-1 flex flex-col h-full bg-gray-100 hidden">
+            <!-- Header -->
+            <header class="bg-white shadow-sm px-4 py-3 flex justify-between items-center z-10 shrink-0 relative">
+                <div>
+                    <h1 class="font-bold text-gray-800 text-lg sm:text-xl">Bahasa Inggris (9)</h1>
+                    <p class="text-xs text-gray-500" id="student-info">Nama - Kelas</p>
+                </div>
+                <div class="flex gap-3 items-center">
+                    <!-- Timer -->
+                    <div id="exam-timer" class="font-bold text-base sm:text-lg text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1 rounded shadow-inner">90:00</div>
+                    
+                    <div class="hidden sm:flex flex-col items-end">
+                        <span class="text-xs font-semibold text-gray-500">Peringatan</span>
+                        <span id="warning-counter" class="text-sm font-bold text-red-600">0/4</span>
+                    </div>
+                    
+                    <!-- Tombol untuk memunculkan List Soal -->
+                    <button id="btn-show-grid" class="bg-gray-100 hover:bg-gray-200 text-gray-700 p-2 rounded-md transition-colors border border-gray-300 shadow-sm flex items-center justify-center" title="Daftar Soal">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                    </button>
+
+                    <button id="btn-finish" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded font-medium text-sm transition-colors shadow-sm">Selesai</button>
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="flex-1 flex flex-col overflow-hidden relative bg-gray-50">
+                
+                <!-- Question Area (Scrollable Independently) -->
+                <div class="flex-1 overflow-y-auto p-4 sm:p-6 pb-28" id="scroll-area">
+                    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-8">
+                        
+                        <!-- Passage if exists -->
+                        <div id="question-passage" class="mb-6 p-4 bg-blue-50 border-l-4 border-blue-500 rounded text-gray-800 text-sm sm:text-base leading-relaxed hidden">
+                            <!-- Passage injected here -->
+                        </div>
+
+                        <!-- Question -->
+                        <div class="flex gap-4 mb-6">
+                            <div class="w-8 h-8 shrink-0 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold shadow-sm" id="question-number-display">1</div>
+                            <div id="question-text" class="text-gray-800 text-base sm:text-lg font-medium pt-1">
+                                <!-- Question injected here -->
+                            </div>
+                        </div>
+
+                        <!-- Options -->
+                        <div class="space-y-3 pl-0 sm:pl-12" id="options-container">
+                            <!-- Options injected here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation Mobile (Fixed Bottom) -->
+                <div class="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-[0_-5px_10px_-5px_rgba(0,0,0,0.1)] z-40">
+                    <div class="max-w-4xl mx-auto flex justify-between gap-4">
+                        <button id="btn-prev" class="flex-1 max-w-[150px] px-4 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg font-medium transition disabled:opacity-50 shadow-sm text-sm sm:text-base">Sebelumnya</button>
+                        <button id="btn-next" class="flex-1 max-w-[150px] px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition shadow-md disabled:opacity-50 text-sm sm:text-base">Selanjutnya</button>
+                    </div>
+                </div>
+
+                <!-- Floating Question Grid (Modal/Dropdown) -->
+                <div id="grid-modal" class="absolute top-4 right-4 sm:top-4 sm:right-4 w-72 bg-white rounded-xl shadow-2xl border border-gray-300 z-[60] hidden flex-col max-h-[70vh] transform transition-transform">
+                    <div class="p-3 border-b border-gray-200 bg-gray-50 flex justify-between items-center rounded-t-xl">
+                        <h3 class="font-bold text-gray-800">Daftar Soal</h3>
+                        <button id="btn-close-grid" class="text-gray-500 hover:text-red-500 rounded-full p-1 hover:bg-red-50 transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                    <div class="p-3 border-b border-gray-200 bg-white flex justify-between items-center">
+                        <div class="flex items-center gap-1 text-xs font-medium text-gray-700"><div class="w-3 h-3 bg-green-500 rounded-sm"></div> Dijawab (<span id="count-answered">0</span>)</div>
+                        <div class="flex items-center gap-1 text-xs font-medium text-gray-700"><div class="w-3 h-3 border border-gray-300 bg-gray-100 rounded-sm"></div> Belum (<span id="count-unanswered">50</span>)</div>
+                    </div>
+                    <div class="flex-1 overflow-y-auto p-4 rounded-b-xl bg-gray-50">
+                        <div id="question-grid" class="grid grid-cols-5 gap-2">
+                            <!-- Grid items injected here -->
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Floating Camera (Draggable) -->
+            <div id="floating-camera" class="fixed top-20 right-4 w-28 h-36 bg-black rounded-lg overflow-hidden shadow-2xl border-2 border-green-500 cursor-move z-50 flex items-center justify-center">
+                <video id="exam-video" autoplay muted playsinline class="object-cover w-full h-full transform scale-x-[-1]"></video>
+                <div class="absolute bottom-1 bg-black/60 text-[10px] text-white px-2 py-0.5 rounded-full pointer-events-none">Live</div>
+            </div>
+        </div>
+
+        <!-- 4. RESULT PAGE -->
+        <div id="page-result" class="flex-1 flex flex-col items-center justify-center bg-gray-100 p-4 absolute inset-0 z-10 hidden">
+            <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md text-center">
+                <div id="result-icon" class="mb-4">
+                    <!-- Icon injected here -->
+                </div>
+                <h2 id="result-title" class="text-2xl font-bold mb-2"></h2>
+                <p id="result-desc" class="text-gray-600 mb-6"></p>
+                
+                <div id="result-stats" class="grid grid-cols-2 gap-4 mb-6 hidden">
+                    <div class="bg-green-50 p-3 rounded-lg border border-green-100">
+                        <p class="text-xs text-green-600 font-semibold mb-1">Skor Anda</p>
+                        <p id="final-score" class="text-3xl font-bold text-green-700">0</p>
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                        <p class="text-xs text-blue-600 font-semibold mb-1">Terjawab</p>
+                        <p id="final-answered" class="text-3xl font-bold text-blue-700">0/50</p>
+                    </div>
+                </div>
+
+                <p id="sync-status" class="text-sm font-medium text-blue-600 mb-4 animate-pulse hidden">Mengirim data ke Server...</p>
+                
+                <button onclick="location.reload()" class="w-full bg-gray-800 hover:bg-gray-900 text-white font-semibold py-3 rounded-lg transition-colors">Kembali ke Beranda</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- CUSTOM MODAL -->
+    <div id="custom-modal" class="fixed inset-0 modal-overlay z-[100] flex items-center justify-center hidden opacity-0 transition-opacity">
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-11/12 max-w-sm transform scale-95 transition-transform" id="modal-content">
+            <h3 id="modal-title" class="text-lg font-bold text-gray-900 mb-2">Peringatan</h3>
+            <p id="modal-message" class="text-sm text-gray-600 mb-6">Pesan di sini.</p>
+            <div class="flex justify-end gap-3" id="modal-actions">
+                <button id="modal-btn-cancel" class="px-4 py-2 bg-gray-200 text-gray-800 rounded font-medium hover:bg-gray-300 hidden">Batal</button>
+                <button id="modal-btn-ok" class="px-4 py-2 bg-blue-600 text-white rounded font-medium hover:bg-blue-700 shadow-md">Mengerti</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA SOAL ---
+        const passages = {
+            A: `<b>REPORT TEXT</b><br>Elephants are the largest land animals in the world. They have big bodies, large ears, long trunks, and strong legs. Elephants use their trunks to breathe, smell, drink, and pick up food. They eat plants, leaves, grass, and fruit. Elephants live in groups and usually stay near water. They are intelligent animals and can remember places for a long time.`,
+            B: `<b>RECOUNT TEXT</b><br>Last Sunday, my family and I went to the beach. We left home at seven in the morning by car. When we arrived, the weather was sunny. My brother and I played with the sand and collected small shells. My parents sat under a tree and enjoyed the view. At noon, we ate rice and fried chicken together. After that, we took some photos. We went home at four in the afternoon. I felt happy because we had a wonderful day.`,
+            C: `<b>NARRATIVE TEXT</b><br>One day, a thirsty mouse walked through a forest. It found a small river and began to drink. Suddenly, the mouse saw a big cat near the river. The mouse was afraid and ran behind a tree. The cat looked for the mouse, but it could not find it. After a while, the cat went away. The mouse came out from behind the tree and returned home safely. It learned to be careful in the forest.`
+        };
+
+        const questionsData = [
+            // Report Text (1-17)
+            { no: 1, p: 'A', q: "What is the text about?", opts: ["Elephants", "Tigers", "Dolphins", "Crocodiles"], a: 0 },
+            { no: 2, p: 'A', q: "What kind of text is it?", opts: ["Recount text", "Report text", "Narrative text", "Procedure text"], a: 1 },
+            { no: 3, p: 'A', q: "What is the largest land animal?", opts: ["A tiger", "An elephant", "A horse", "A bear"], a: 1 },
+            { no: 4, p: 'A', q: "Which body part helps an elephant pick up food?", opts: ["Its tail", "Its ears", "Its trunk", "Its legs"], a: 2 },
+            { no: 5, p: 'A', q: "What do elephants eat?", opts: ["Only meat", "Plants and fruit", "Fish and eggs", "Insects"], a: 1 },
+            { no: 6, p: 'A', q: "Where do elephants usually stay?", opts: ["Near water", "In the ocean", "In cold mountains", "In the desert"], a: 0 },
+            { no: 7, p: 'A', q: "The word 'They' in 'They have big bodies' refers to ...", opts: ["plants", "elephants", "groups", "places"], a: 1 },
+            { no: 8, p: 'A', q: "The purpose of the text is to ...", opts: ["tell a past experience", "entertain readers", "give information about elephants", "explain how to make food"], a: 2 },
+            { no: 9, p: 'A', q: "Which statement is TRUE according to the text?", opts: ["Elephants are small animals.", "Elephants eat only meat.", "Elephants have long trunks.", "Elephants live in the ocean"], a: 2 },
+            { no: 10, p: 'A', q: "The word 'intelligent' is closest in meaning to ...", opts: ["clever", "weak", "tiny", "angry"], a: 0 },
+            { no: 11, p: 'A', q: "What do elephants use their trunks for?", opts: ["Flying", "Breathing and drinking", "Running fast", "Climbing trees"], a: 1 },
+            { no: 12, p: 'A', q: "Elephants usually live ...", opts: ["alone all the time", "in groups", "under the sea", "in nests"], a: 1 },
+            { no: 13, p: 'A', q: "Which sentence tells about the elephant's food?", opts: ["They have large ears.", "They eat plants, leaves, grass, and fruit.", "They live in groups.", "They can remember places."], a: 1 },
+            { no: 14, p: 'A', q: "What is the generic classification of the text?", opts: ["Elephants are the largest land animals in the world.", "They eat plants.", "They stay near water.", "They remember places."], a: 0 },
+            { no: 15, p: 'A', q: "The text mostly uses ...", opts: ["simple present tense", "simple past tense", "present continuous tense", "future tense"], a: 0 },
+            { no: 16, p: 'A', q: "Which animal group does the elephant belong to?", opts: ["Birds", "Fish", "Mammals", "Reptiles"], a: 2 },
+            { no: 17, p: 'A', q: "What can elephants remember for a long time?", opts: ["Places", "Songs", "Numbers", "Books"], a: 0 },
+            
+            // Recount Text (18-34)
+            { no: 18, p: 'B', q: "When did the writer go to the beach?", opts: ["Last Friday", "Last Saturday", "Last Sunday", "Last Monday"], a: 2 },
+            { no: 19, p: 'B', q: "Who went to the beach with the writer?", opts: ["Friends", "Family", "Teachers", "Neighbors"], a: 1 },
+            { no: 20, p: 'B', q: "How did they go to the beach?", opts: ["By bus", "By train", "By car", "On foot"], a: 2 },
+            { no: 21, p: 'B', q: "What was the weather like?", opts: ["Rainy", "Cloudy", "Windy", "Sunny"], a: 3 },
+            { no: 22, p: 'B', q: "What did the writer and the brother collect?", opts: ["Flowers", "Small shells", "Stones", "Leaves"], a: 1 },
+            { no: 23, p: 'B', q: "Where did the parents sit?", opts: ["Under a tree", "In a shop", "In the car", "Near a school"], a: 0 },
+            { no: 24, p: 'B', q: "What did they eat at noon?", opts: ["Noodles and soup", "Bread and milk", "Rice and fried chicken", "Fish and chips"], a: 2 },
+            { no: 25, p: 'B', q: "What did they do after eating?", opts: ["They swam.", "They took photos.", "They went shopping.", "They played football."], a: 1 },
+            { no: 26, p: 'B', q: "What time did they go home?", opts: ["At two", "At three", "At four", "At five"], a: 2 },
+            { no: 27, p: 'B', q: "How did the writer feel?", opts: ["Sad", "Angry", "Happy", "Afraid"], a: 2 },
+            { no: 28, p: 'B', q: "What is the purpose of the text?", opts: ["To describe an animal", "To retell a past experience", "To explain a natural process", "To entertain with a legend"], a: 1 },
+            { no: 29, p: 'B', q: "What kind of text is it?", opts: ["Report", "Recount", "Narrative", "Descriptive"], a: 1 },
+            { no: 30, p: 'B', q: "Which word shows past time (past tense)?", opts: ["Go", "Play", "Went", "Eat"], a: 2 },
+            { no: 31, p: 'B', q: "The first event in the story was ...", opts: ["They ate lunch.", "They left home at seven.", "They took photos.", "They went home."], a: 1 },
+            { no: 32, p: 'B', q: "The word 'we' in 'we took some photos' refers to ...", opts: ["the writer and family", "the writer's classmates", "the parents only", "the beach visitors"], a: 0 },
+            { no: 33, p: 'B', q: "How many people are mentioned as the writer's family group?", opts: ["Two", "Three", "Four", "Five"], a: 2 },
+            { no: 34, p: 'B', q: "Which sentence is in the simple past tense?", opts: ["The weather is sunny.", "We leave home.", "My brother plays.", "We went home at four."], a: 3 },
+            
+            // Narrative Text (35-50)
+            { no: 35, p: 'C', q: "Where did the mouse walk?", opts: ["Through a forest", "Across a city", "On a beach", "In a garden"], a: 0 },
+            { no: 36, p: 'C', q: "Why did the mouse go to the river?", opts: ["It was hungry.", "It was thirsty.", "It wanted to sleep.", "It wanted to play."], a: 1 },
+            { no: 37, p: 'C', q: "What animal did the mouse see?", opts: ["A dog", "A bird", "A big cat", "A rabbit"], a: 2 },
+            { no: 38, p: 'C', q: "How did the mouse feel?", opts: ["Happy", "Afraid", "Proud", "Sleepy"], a: 1 },
+            { no: 39, p: 'C', q: "Where did the mouse hide?", opts: ["Behind a tree", "In a house", "Under a rock", "In the river"], a: 0 },
+            { no: 40, p: 'C', q: "Did the cat find the mouse?", opts: ["Yes, it did.", "No, it did not.", "The text does not say.", "The mouse found the cat."], a: 1 },
+            { no: 41, p: 'C', q: "What happened after the cat went away?", opts: ["The mouse went to sleep.", "The mouse came out.", "The cat returned.", "The river dried up."], a: 1 },
+            { no: 42, p: 'C', q: "How did the mouse return home?", opts: ["Sadly", "Angrily", "Safely", "Slowly"], a: 2 },
+            { no: 43, p: 'C', q: "What did the mouse learn?", opts: ["To swim fast", "To be careful in the forest", "To climb a mountain", "To find a new river"], a: 1 },
+            { no: 44, p: 'C', q: "What kind of text is it?", opts: ["Report", "Recount", "Narrative", "Procedure"], a: 2 },
+            { no: 45, p: 'C', q: "What is the purpose of the text?", opts: ["To give information about mice", "To entertain readers with a story", "To tell a holiday experience", "To explain how to care for a cat"], a: 1 },
+            { no: 46, p: 'C', q: "The word 'It' in 'It found a small river' refers to ...", opts: ["the cat", "the forest", "the mouse", "the tree"], a: 2 },
+            { no: 47, p: 'C', q: "Which event happened first?", opts: ["The cat went away.", "The mouse saw a cat.", "The mouse walked through a forest.", "The mouse returned home."], a: 2 },
+            { no: 48, p: 'C', q: "The complication in the story is ...", opts: ["the mouse was thirsty", "the mouse saw a big cat", "the mouse returned home", "the mouse learned a lesson"], a: 1 },
+            { no: 49, p: 'C', q: "How did the story end?", opts: ["The cat caught the mouse.", "The mouse returned home safely.", "The mouse stayed in the river.", "The mouse became a cat."], a: 1 },
+            { no: 50, p: 'C', q: "Which word is a verb in the past tense?", opts: ["Walk", "Find", "Drink", "Walked"], a: 3 }
+        ];
+
+        // --- STATE APP ---
+        const TOKEN_BENAR = "BING9";
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzP4gnGx25_DhWe_xTZ_CeFFqqSzjTLVELreC9L-SzIF-tBAUyEyPgpqibALzusL6dSvA/exec"; // <-- GANTI INI
+        
+        let state = {
+            nama: '',
+            kelas: '',
+            currentIndex: 0,
+            answers: new Array(50).fill(null), // null means unanswered
+            warnings: 0,
+            maxWarnings: 4,
+            isExamActive: false,
+            mediaStream: null,
+            timeLeft: 90 * 60 // 90 minutes in seconds
+        };
+
+        let timerInterval = null;
+        let lastCheatTime = 0; // Debounce timer untuk menghindari peringatan ganda (double hitungan)
+
+        // DOM Elements
+        const pages = {
+            login: document.getElementById('page-login'),
+            device: document.getElementById('page-device'),
+            exam: document.getElementById('page-exam'),
+            result: document.getElementById('page-result')
+        };
+        const els = {
+            formLogin: document.getElementById('login-form'),
+            tokenErr: document.getElementById('token-error'),
+            btnReqAccess: document.getElementById('btn-request-access'),
+            btnStart: document.getElementById('btn-start-exam'),
+            vidPreview: document.getElementById('preview-video'),
+            vidExam: document.getElementById('exam-video'),
+            camStatus: document.getElementById('camera-status'),
+            studentInfo: document.getElementById('student-info'),
+            warnCounter: document.getElementById('warning-counter'),
+            grid: document.getElementById('question-grid'),
+            qNum: document.getElementById('question-number-display'),
+            qText: document.getElementById('question-text'),
+            qPassage: document.getElementById('question-passage'),
+            options: document.getElementById('options-container'),
+            btnPrev: document.getElementById('btn-prev'),
+            btnNext: document.getElementById('btn-next'),
+            btnFinish: document.getElementById('btn-finish'),
+            cAns: document.getElementById('count-answered'),
+            cUans: document.getElementById('count-unanswered'),
+            modal: document.getElementById('custom-modal'),
+            modalContent: document.getElementById('modal-content'),
+            floatCam: document.getElementById('floating-camera'),
+            timer: document.getElementById('exam-timer'),
+            gridModal: document.getElementById('grid-modal'),
+            btnShowGrid: document.getElementById('btn-show-grid'),
+            btnCloseGrid: document.getElementById('btn-close-grid')
+        };
+
+        // --- UI UTILS & EVENT LISTENERS ---
+        els.btnShowGrid.addEventListener('click', () => {
+            els.gridModal.classList.toggle('hidden');
+            els.gridModal.classList.toggle('flex');
+        });
+        
+        els.btnCloseGrid.addEventListener('click', () => {
+            els.gridModal.classList.add('hidden');
+            els.gridModal.classList.remove('flex');
+        });
+
+        // --- AUDIO ENGINE (WEB AUDIO API SIREN) ---
+        let audioCtx, oscillator, sirenInterval;
+        function initAudio() {
+            if(!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playSiren() {
+            initAudio();
+            if(oscillator) stopSiren(); // prevent duplicate
+            
+            oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'square';
+            gainNode.gain.value = 0.5; // volume
+            oscillator.start();
+
+            let high = false;
+            sirenInterval = setInterval(() => {
+                oscillator.frequency.setValueAtTime(high ? 500 : 800, audioCtx.currentTime);
+                high = !high;
+            }, 300);
+        }
+        function stopSiren() {
+            if(oscillator) {
+                try { oscillator.stop(); oscillator.disconnect(); } catch(e){}
+                oscillator = null;
+            }
+            if(sirenInterval) clearInterval(sirenInterval);
+        }
+
+        // --- MODAL UTILS ---
+        function showModal(title, msg, onOk = null, showCancel = false, onCancel = null) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = msg;
+            
+            const btnOk = document.getElementById('modal-btn-ok');
+            const btnCancel = document.getElementById('modal-btn-cancel');
+            
+            // Clean listeners
+            const newOk = btnOk.cloneNode(true);
+            const newCancel = btnCancel.cloneNode(true);
+            btnOk.replaceWith(newOk);
+            btnCancel.replaceWith(newCancel);
+            
+            newOk.onclick = () => { hideModal(); if(onOk) onOk(); };
+            newCancel.onclick = () => { hideModal(); if(onCancel) onCancel(); };
+            
+            newCancel.style.display = showCancel ? 'block' : 'none';
+            
+            els.modal.classList.remove('hidden');
+            setTimeout(() => {
+                els.modal.classList.remove('opacity-0');
+                els.modalContent.classList.remove('scale-95');
+            }, 10);
+        }
+        function hideModal() {
+            els.modal.classList.add('opacity-0');
+            els.modalContent.classList.add('scale-95');
+            setTimeout(() => els.modal.classList.add('hidden'), 200);
+        }
+
+        // --- CORE NAVIGATION ---
+        function switchPage(pageKey) {
+            Object.values(pages).forEach(p => p.classList.add('hidden'));
+            pages[pageKey].classList.remove('hidden');
+        }
+
+        // 1. LOGIN
+        els.formLogin.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const token = document.getElementById('input-token').value;
+            if (token !== TOKEN_BENAR) {
+                els.tokenErr.style.display = 'block';
+                return;
+            }
+            els.tokenErr.style.display = 'none';
+            state.nama = document.getElementById('input-nama').value;
+            state.kelas = document.getElementById('input-kelas').value;
+            
+            switchPage('device');
+        });
+
+        // 2. DEVICE CHECK
+        els.btnReqAccess.addEventListener('click', async () => {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                state.mediaStream = stream;
+                els.vidPreview.srcObject = stream;
+                els.vidExam.srcObject = stream;
+                
+                els.camStatus.classList.add('hidden');
+                els.vidPreview.classList.remove('hidden');
+                
+                els.btnReqAccess.classList.add('hidden');
+                els.btnStart.classList.remove('hidden');
+            } catch (err) {
+                showModal("Izin Ditolak", "Kamera dan Mikrofon wajib diizinkan untuk memulai ujian CBT ini. Silakan atur izin di browser Anda dan muat ulang halaman.");
+            }
+        });
+
+        els.btnStart.addEventListener('click', async () => {
+            // Init audio context on user gesture
+            initAudio();
+            
+            // Force fullscreen
+            try {
+                if(document.documentElement.requestFullscreen) {
+                    await document.documentElement.requestFullscreen();
+                } else if(document.documentElement.webkitRequestFullscreen) {
+                    await document.documentElement.webkitRequestFullscreen();
+                }
+            } catch (err) {
+                console.warn("Fullscreen request failed, but continuing exam.", err);
+                // We still continue even if fullscreen fails (some iOS browsers block it)
+            }
+
+            startExam();
+        });
+
+        // 3. EXAM
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimer() {
+            els.timer.textContent = formatTime(state.timeLeft);
+            timerInterval = setInterval(() => {
+                if(!state.isExamActive) return;
+                state.timeLeft--;
+                els.timer.textContent = formatTime(state.timeLeft);
+                
+                if (state.timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    showModal("Waktu Habis", "Waktu ujian 90 Menit telah berakhir. Jawaban Anda akan dikumpulkan secara otomatis.", () => {
+                        submitExam("Waktu Habis");
+                    });
+                }
+            }, 1000);
+        }
+
+        function startExam() {
+            state.isExamActive = true;
+            els.studentInfo.textContent = `${state.nama} - ${state.kelas}`;
+            buildGrid();
+            renderQuestion();
+            startTimer();
+            switchPage('exam');
+        }
+
+        function buildGrid() {
+            els.grid.innerHTML = '';
+            for(let i=0; i<questionsData.length; i++) {
+                const btn = document.createElement('button');
+                btn.className = `w-full aspect-square rounded-md flex items-center justify-center font-bold text-sm transition-colors border shadow-sm ${getGridColor(i)}`;
+                btn.textContent = i + 1;
+                btn.onclick = () => {
+                    state.currentIndex = i;
+                    renderQuestion();
+                    
+                    // Tutup modal grid otomatis setelah memilih (optional ux)
+                    els.gridModal.classList.add('hidden');
+                    els.gridModal.classList.remove('flex');
+                };
+                els.grid.appendChild(btn);
+            }
+            updateCounters();
+        }
+
+        function getGridColor(index) {
+            if(index === state.currentIndex) return 'bg-blue-500 text-white border-blue-600';
+            if(state.answers[index] !== null) return 'bg-green-500 text-white border-green-600';
+            return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100';
+        }
+
+        function updateCounters() {
+            const ans = state.answers.filter(a => a !== null).length;
+            els.cAns.textContent = ans;
+            els.cUans.textContent = 50 - ans;
+        }
+
+        function renderQuestion() {
+            const q = questionsData[state.currentIndex];
+            els.qNum.textContent = q.no;
+            
+            if(q.p && passages[q.p]) {
+                els.qPassage.innerHTML = passages[q.p];
+                els.qPassage.classList.remove('hidden');
+            } else {
+                els.qPassage.classList.add('hidden');
+            }
+
+            els.qText.textContent = q.q;
+            els.options.innerHTML = '';
+            
+            const labels = ['A', 'B', 'C', 'D'];
+            q.opts.forEach((optText, idx) => {
+                const isSelected = state.answers[state.currentIndex] === idx;
+                
+                const optDiv = document.createElement('div');
+                optDiv.className = `flex items-start p-3 rounded-lg border-2 cursor-pointer transition-all ${isSelected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'}`;
+                optDiv.onclick = () => selectAnswer(idx);
+                
+                const circle = document.createElement('div');
+                circle.className = `w-6 h-6 rounded-full border-2 flex items-center justify-center mr-3 shrink-0 mt-0.5 ${isSelected ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-400 text-gray-600'}`;
+                circle.innerHTML = `<span class="text-xs font-bold">${labels[idx]}</span>`;
+                
+                const text = document.createElement('div');
+                text.className = `text-gray-800 text-sm sm:text-base pt-0.5 font-medium`;
+                text.textContent = optText;
+
+                optDiv.appendChild(circle);
+                optDiv.appendChild(text);
+                els.options.appendChild(optDiv);
+            });
+
+            // Update buttons
+            els.btnPrev.disabled = state.currentIndex === 0;
+            els.btnNext.disabled = state.currentIndex === questionsData.length - 1;
+            
+            // Re-render grid to update active color
+            Array.from(els.grid.children).forEach((btn, i) => {
+                btn.className = `w-full aspect-square rounded-md flex items-center justify-center font-bold text-sm transition-colors border shadow-sm ${getGridColor(i)}`;
+            });
+        }
+
+        function selectAnswer(optIdx) {
+            state.answers[state.currentIndex] = optIdx;
+            renderQuestion();
+            updateCounters();
+            
+            // Auto next for better UX on mobile
+            if(state.currentIndex < questionsData.length - 1) {
+                setTimeout(() => {
+                    state.currentIndex++;
+                    renderQuestion();
+                    // Auto scroll to top when moving to next question
+                    document.getElementById('scroll-area').scrollTop = 0;
+                }, 300); // short delay
+            }
+        }
+
+        els.btnPrev.onclick = () => { if(state.currentIndex > 0) { state.currentIndex--; renderQuestion(); } };
+        els.btnNext.onclick = () => { if(state.currentIndex < 49) { state.currentIndex++; renderQuestion(); } };
+
+        els.btnFinish.onclick = () => {
+            const ans = state.answers.filter(a => a !== null).length;
+            const uans = 50 - ans;
+            
+            let msg = `Anda telah menjawab ${ans} soal.`;
+            if(uans > 0) msg += ` Masih ada ${uans} soal yang KOSONG.`;
+            msg += `\nApakah Anda yakin ingin mengumpulkan ujian ini?`;
+
+            showModal("Konfirmasi Pengumpulan", msg, () => {
+                submitExam("Normal");
+            }, true);
+        };
+
+        // --- DRAGGABLE FLOATING CAMERA ---
+        let isDragging = false;
+        let startX, startY, initialX, initialY;
+        const fCam = els.floatCam;
+
+        function dragStart(e) {
+            if (e.type === "touchstart") {
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+            } else {
+                startX = e.clientX;
+                startY = e.clientY;
+            }
+            const style = window.getComputedStyle(fCam);
+            const matrix = new WebKitCSSMatrix(style.transform);
+            initialX = matrix.m41 || 0;
+            initialY = matrix.m42 || 0;
+            
+            // If transform is none, initialX/Y are 0, we calculate based on top/right.
+            // Actually it's easier to manipulate transform: translate(x, y).
+            isDragging = true;
+            fCam.style.transition = 'none';
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+            e.preventDefault(); // prevent scrolling
+            
+            let currentX, currentY;
+            if (e.type === "touchmove") {
+                currentX = e.touches[0].clientX;
+                currentY = e.touches[0].clientY;
+            } else {
+                currentX = e.clientX;
+                currentY = e.clientY;
+            }
+
+            const dx = currentX - startX;
+            const dy = currentY - startY;
+
+            // Boundaries
+            const rect = fCam.getBoundingClientRect();
+            const vpW = window.innerWidth;
+            const vpH = window.innerHeight;
+
+            let newTx = initialX + dx;
+            let newTy = initialY + dy;
+
+            // Basic bounding (assuming it starts top-right, translation offsets from there)
+            // It's safer to just set left/top dynamically, but transform is smoother.
+            fCam.style.transform = `translate(${newTx}px, ${newTy}px)`;
+        }
+
+        function dragEnd(e) {
+            isDragging = false;
+            fCam.style.transition = 'transform 0.2s';
+            // Optional: Snap to edges here if needed
+        }
+
+        fCam.addEventListener('mousedown', dragStart);
+        document.addEventListener('mousemove', drag);
+        document.addEventListener('mouseup', dragEnd);
+        
+        fCam.addEventListener('touchstart', dragStart, {passive: false});
+        document.addEventListener('touchmove', drag, {passive: false});
+        document.addEventListener('touchend', dragEnd);
+
+
+        // --- ANTI CHEAT ENGINE ---
+        
+        // 1. Keyboard shortcuts & copy paste
+        document.addEventListener('keydown', (e) => {
+            if(!state.isExamActive) return;
+            // Prevent F12, Ctrl+Shift+I, Ctrl+C, Ctrl+V, etc.
+            if(e.keyCode === 123 || (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67))) {
+                e.preventDefault();
+            }
+            if(e.ctrlKey && (e.keyCode === 67 || e.keyCode === 86 || e.keyCode === 85 || e.keyCode === 80)) {
+                e.preventDefault(); // Prevent C, V, U, P
+            }
+        });
+        document.addEventListener('copy', e => { if(state.isExamActive) e.preventDefault(); });
+        document.addEventListener('paste', e => { if(state.isExamActive) e.preventDefault(); });
+        document.addEventListener('cut', e => { if(state.isExamActive) e.preventDefault(); });
+
+        // 2. Tab Switch / Blur detection
+        function handleCheatAttempt() {
+            if(!state.isExamActive) return;
+            
+            // Jeda (debounce) 2 detik untuk menghindari peringatan ganda (double-fire blur + visibilitychange)
+            const now = Date.now();
+            if (now - lastCheatTime < 2000) return; 
+            lastCheatTime = now;
+            
+            state.warnings++;
+            els.warnCounter.textContent = `${state.warnings}/${state.maxWarnings}`;
+            
+            if(state.warnings >= state.maxWarnings) {
+                stopSiren();
+                submitExam("Diskualifikasi (Curang)");
+            } else {
+                playSiren();
+                showModal(
+                    "PERINGATAN PELANGGARAN!", 
+                    `Anda terdeteksi keluar dari layar ujian. Ini adalah peringatan ke-${state.warnings} dari ${state.maxWarnings}. Jika mencapai batas, ujian akan dihentikan paksa.`, 
+                    () => {
+                        stopSiren();
+                        // Request fullscreen again if lost
+                        document.documentElement.requestFullscreen().catch(e=>{});
+                    }
+                );
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if(document.hidden && state.isExamActive) {
+                handleCheatAttempt();
+            }
+        });
+
+        window.addEventListener('blur', () => {
+            if(state.isExamActive && !document.hidden) {
+                // Blur triggered without hiding tab (e.g. alt-tab or opening overlay)
+                handleCheatAttempt();
+            }
+        });
+
+
+        // --- SUBMIT & INTEGRATION ---
+        function calculateScore() {
+            let correct = 0;
+            for(let i=0; i<50; i++) {
+                if(state.answers[i] === questionsData[i].a) correct++;
+            }
+            return (correct / 50) * 100;
+        }
+
+        function submitExam(status) {
+            state.isExamActive = false;
+            stopSiren();
+            if(timerInterval) clearInterval(timerInterval);
+            
+            // Stop Camera
+            if(state.mediaStream) {
+                state.mediaStream.getTracks().forEach(track => track.stop());
+                els.floatCam.style.display = 'none';
+            }
+
+            // Exit fullscreen safely
+            if(document.fullscreenElement) {
+                document.exitFullscreen().catch(e=>{});
+            }
+
+            const score = calculateScore();
+            const answeredCount = state.answers.filter(a => a !== null).length;
+
+            switchPage('result');
+            
+            const rTitle = document.getElementById('result-title');
+            const rDesc = document.getElementById('result-desc');
+            const rIcon = document.getElementById('result-icon');
+            const rStats = document.getElementById('result-stats');
+
+            if(status.includes('Diskualifikasi')) {
+                rTitle.textContent = "DIKUALIFIKASI";
+                rTitle.className = "text-3xl font-bold mb-2 text-red-600";
+                rDesc.textContent = "Ujian Anda dihentikan paksa karena melakukan pelanggaran fatal (Meninggalkan halaman lebih dari batas maksimal).";
+                rIcon.innerHTML = `<svg class="w-16 h-16 text-red-500 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+            } else {
+                rTitle.textContent = "Ujian Selesai!";
+                rTitle.className = "text-2xl font-bold mb-2 text-green-600";
+                rDesc.textContent = "Terima kasih, data ujian Anda sedang diproses.";
+                rIcon.innerHTML = `<svg class="w-16 h-16 text-green-500 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+                
+                document.getElementById('final-score').textContent = score;
+                document.getElementById('final-answered').textContent = `${answeredCount}/50`;
+                rStats.classList.remove('hidden');
+            }
+
+            // SIMULASI INTEGRASI GOOGLE SHEETS (Fetch API ke Webhook / Apps Script)
+            sendToGoogleSheets({
+                timestamp: new Date().toLocaleString('id-ID'),
+                nama: state.nama,
+                kelas: state.kelas,
+                skor: score,
+                status: status,
+                terjawab: answeredCount,
+                jawaban: JSON.stringify(state.answers)
+            });
+        }
+
+        async function sendToGoogleSheets(payload) {
+            const syncStatus = document.getElementById('sync-status');
+            syncStatus.classList.remove('hidden');
+            syncStatus.textContent = "Mengirim data ke Spreadsheet...";
+            syncStatus.className = "text-sm font-medium text-blue-600 mb-4 animate-pulse";
+
+            if (GOOGLE_SCRIPT_URL === "ISI_DENGAN_URL_WEBAPP_GOOGLE_APPS_SCRIPT_ANDA_DI_SINI") {
+                setTimeout(() => {
+                    syncStatus.classList.remove('animate-pulse');
+                    syncStatus.classList.replace('text-blue-600', 'text-amber-600');
+                    syncStatus.textContent = "⚠ Simulasi: Data selesai (Masukkan URL Google Script untuk integrasi asli)";
+                }, 2000);
+                return;
+            }
+
+            try {
+                // Mengirim payload sebagai URL parameters / POST request (No-CORS)
+                await fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // Cegah error CORS di browser
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                // no-cors tidak mereturn success code, jadi kita asumsikan berhasil jika tidak masuk ke block catch
+                syncStatus.classList.remove('animate-pulse');
+                syncStatus.classList.replace('text-blue-600', 'text-green-600');
+                syncStatus.textContent = "✓ Data berhasil dikirim ke Spreadsheet!";
+            } catch (err) {
+                syncStatus.classList.remove('animate-pulse');
+                syncStatus.classList.replace('text-blue-600', 'text-red-600');
+                syncStatus.textContent = "❌ Gagal mengirim data, silakan lapor guru!";
+                console.error("Spreadsheet Sync Error:", err);
+            }
+        }
+
+    </script>
+</body>
+</html>
