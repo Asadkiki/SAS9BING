@@ -289,13 +289,14 @@
 
         // --- STATE APP ---
         const TOKEN_BENAR = "BING9";
-        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzP4gnGx25_DhWe_xTZ_CeFFqqSzjTLVELreC9L-SzIF-tBAUyEyPgpqibALzusL6dSvA/exec"; // <-- GANTI INI
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzP4gnGx25_DhWe_xTZ_CeFFqqSzjTLVELreC9L-SzIF-tBAUyEyPgpqibALzusL6dSvA/exec";
+        const TOTAL_QUESTIONS = questionsData.length;
         
         let state = {
             nama: '',
             kelas: '',
             currentIndex: 0,
-            answers: new Array(50).fill(null), // null means unanswered
+            answers: new Array(TOTAL_QUESTIONS).fill(null), // null means unanswered
             warnings: 0,
             maxWarnings: 4,
             isExamActive: false,
@@ -304,7 +305,8 @@
         };
 
         let timerInterval = null;
-        let lastCheatTime = 0; // Debounce timer untuk menghindari peringatan ganda (double hitungan)
+        let autoNextTimer = null; // Mencegah timer auto-next menumpuk
+        let lastCheatTime = 0; // Debounce timer untuk menghindari peringatan ganda
 
         // DOM Elements
         const pages = {
@@ -459,10 +461,8 @@
         });
 
         els.btnStart.addEventListener('click', async () => {
-            // Init audio context on user gesture
             initAudio();
             
-            // Force fullscreen
             try {
                 if(document.documentElement.requestFullscreen) {
                     await document.documentElement.requestFullscreen();
@@ -471,7 +471,6 @@
                 }
             } catch (err) {
                 console.warn("Fullscreen request failed, but continuing exam.", err);
-                // We still continue even if fullscreen fails (some iOS browsers block it)
             }
 
             startExam();
@@ -509,17 +508,26 @@
             switchPage('exam');
         }
 
+        function goToQuestion(index) {
+            // Batalkan auto-next yang tertunda agar indeks tidak melompat ganda
+            if (autoNextTimer) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = null;
+            }
+            // Pastikan indeks selalu berada dalam rentang 0 sampai 49
+            state.currentIndex = Math.max(0, Math.min(index, TOTAL_QUESTIONS - 1));
+            renderQuestion();
+            document.getElementById('scroll-area').scrollTop = 0;
+        }
+
         function buildGrid() {
             els.grid.innerHTML = '';
-            for(let i=0; i<questionsData.length; i++) {
+            for(let i = 0; i < TOTAL_QUESTIONS; i++) {
                 const btn = document.createElement('button');
                 btn.className = `w-full aspect-square rounded-md flex items-center justify-center font-bold text-sm transition-colors border shadow-sm ${getGridColor(i)}`;
                 btn.textContent = i + 1;
                 btn.onclick = () => {
-                    state.currentIndex = i;
-                    renderQuestion();
-                    
-                    // Tutup modal grid otomatis setelah memilih (optional ux)
+                    goToQuestion(i);
                     els.gridModal.classList.add('hidden');
                     els.gridModal.classList.remove('flex');
                 };
@@ -534,13 +542,25 @@
             return 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100';
         }
 
+        function getAnsweredCount() {
+            let count = 0;
+            for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+                if (state.answers[i] !== null) count++;
+            }
+            return count;
+        }
+
         function updateCounters() {
-            const ans = state.answers.filter(a => a !== null).length;
+            const ans = getAnsweredCount();
             els.cAns.textContent = ans;
-            els.cUans.textContent = 50 - ans;
+            els.cUans.textContent = TOTAL_QUESTIONS - ans;
         }
 
         function renderQuestion() {
+            // Pengaman agar indeks tidak pernah keluar dari batas jumlah soal
+            if (state.currentIndex < 0) state.currentIndex = 0;
+            if (state.currentIndex >= TOTAL_QUESTIONS) state.currentIndex = TOTAL_QUESTIONS - 1;
+
             const q = questionsData[state.currentIndex];
             els.qNum.textContent = q.no;
             
@@ -577,7 +597,7 @@
 
             // Update buttons
             els.btnPrev.disabled = state.currentIndex === 0;
-            els.btnNext.disabled = state.currentIndex === questionsData.length - 1;
+            els.btnNext.disabled = state.currentIndex === TOTAL_QUESTIONS - 1;
             
             // Re-render grid to update active color
             Array.from(els.grid.children).forEach((btn, i) => {
@@ -586,29 +606,40 @@
         }
 
         function selectAnswer(optIdx) {
+            if (state.currentIndex < 0 || state.currentIndex >= TOTAL_QUESTIONS) return;
+
             state.answers[state.currentIndex] = optIdx;
             renderQuestion();
             updateCounters();
             
-            // Auto next for better UX on mobile
-            if(state.currentIndex < questionsData.length - 1) {
-                setTimeout(() => {
-                    state.currentIndex++;
-                    renderQuestion();
-                    // Auto scroll to top when moving to next question
-                    document.getElementById('scroll-area').scrollTop = 0;
-                }, 300); // short delay
+            // Bersihkan timer sebelumnya agar klik ganda tidak memicu lompatan ganda
+            if (autoNextTimer) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = null;
+            }
+
+            // Auto next untuk kenyamanan di HP (hanya jika belum di soal terakhir)
+            const targetNextIndex = state.currentIndex + 1;
+            if (targetNextIndex < TOTAL_QUESTIONS) {
+                autoNextTimer = setTimeout(() => {
+                    autoNextTimer = null;
+                    goToQuestion(targetNextIndex);
+                }, 300);
             }
         }
 
-        els.btnPrev.onclick = () => { if(state.currentIndex > 0) { state.currentIndex--; renderQuestion(); } };
-        els.btnNext.onclick = () => { if(state.currentIndex < 49) { state.currentIndex++; renderQuestion(); } };
+        els.btnPrev.onclick = () => { if(state.currentIndex > 0) goToQuestion(state.currentIndex - 1); };
+        els.btnNext.onclick = () => { if(state.currentIndex < TOTAL_QUESTIONS - 1) goToQuestion(state.currentIndex + 1); };
 
         els.btnFinish.onclick = () => {
-            const ans = state.answers.filter(a => a !== null).length;
-            const uans = 50 - ans;
+            if (autoNextTimer) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = null;
+            }
+            const ans = getAnsweredCount();
+            const uans = TOTAL_QUESTIONS - ans;
             
-            let msg = `Anda telah menjawab ${ans} soal.`;
+            let msg = `Anda telah menjawab ${ans} dari ${TOTAL_QUESTIONS} soal.`;
             if(uans > 0) msg += ` Masih ada ${uans} soal yang KOSONG.`;
             msg += `\nApakah Anda yakin ingin mengumpulkan ujian ini?`;
 
@@ -635,15 +666,13 @@
             initialX = matrix.m41 || 0;
             initialY = matrix.m42 || 0;
             
-            // If transform is none, initialX/Y are 0, we calculate based on top/right.
-            // Actually it's easier to manipulate transform: translate(x, y).
             isDragging = true;
             fCam.style.transition = 'none';
         }
 
         function drag(e) {
             if (!isDragging) return;
-            e.preventDefault(); // prevent scrolling
+            e.preventDefault();
             
             let currentX, currentY;
             if (e.type === "touchmove") {
@@ -657,23 +686,15 @@
             const dx = currentX - startX;
             const dy = currentY - startY;
 
-            // Boundaries
-            const rect = fCam.getBoundingClientRect();
-            const vpW = window.innerWidth;
-            const vpH = window.innerHeight;
-
             let newTx = initialX + dx;
             let newTy = initialY + dy;
 
-            // Basic bounding (assuming it starts top-right, translation offsets from there)
-            // It's safer to just set left/top dynamically, but transform is smoother.
             fCam.style.transform = `translate(${newTx}px, ${newTy}px)`;
         }
 
-        function dragEnd(e) {
+        function dragEnd() {
             isDragging = false;
             fCam.style.transition = 'transform 0.2s';
-            // Optional: Snap to edges here if needed
         }
 
         fCam.addEventListener('mousedown', dragStart);
@@ -686,27 +707,22 @@
 
 
         // --- ANTI CHEAT ENGINE ---
-        
-        // 1. Keyboard shortcuts & copy paste
         document.addEventListener('keydown', (e) => {
             if(!state.isExamActive) return;
-            // Prevent F12, Ctrl+Shift+I, Ctrl+C, Ctrl+V, etc.
             if(e.keyCode === 123 || (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67))) {
                 e.preventDefault();
             }
             if(e.ctrlKey && (e.keyCode === 67 || e.keyCode === 86 || e.keyCode === 85 || e.keyCode === 80)) {
-                e.preventDefault(); // Prevent C, V, U, P
+                e.preventDefault();
             }
         });
         document.addEventListener('copy', e => { if(state.isExamActive) e.preventDefault(); });
         document.addEventListener('paste', e => { if(state.isExamActive) e.preventDefault(); });
         document.addEventListener('cut', e => { if(state.isExamActive) e.preventDefault(); });
 
-        // 2. Tab Switch / Blur detection
         function handleCheatAttempt() {
             if(!state.isExamActive) return;
             
-            // Jeda (debounce) 2 detik untuk menghindari peringatan ganda (double-fire blur + visibilitychange)
             const now = Date.now();
             if (now - lastCheatTime < 2000) return; 
             lastCheatTime = now;
@@ -724,7 +740,6 @@
                     `Anda terdeteksi keluar dari layar ujian. Ini adalah peringatan ke-${state.warnings} dari ${state.maxWarnings}. Jika mencapai batas, ujian akan dihentikan paksa.`, 
                     () => {
                         stopSiren();
-                        // Request fullscreen again if lost
                         document.documentElement.requestFullscreen().catch(e=>{});
                     }
                 );
@@ -739,7 +754,6 @@
 
         window.addEventListener('blur', () => {
             if(state.isExamActive && !document.hidden) {
-                // Blur triggered without hiding tab (e.g. alt-tab or opening overlay)
                 handleCheatAttempt();
             }
         });
@@ -748,30 +762,29 @@
         // --- SUBMIT & INTEGRATION ---
         function calculateScore() {
             let correct = 0;
-            for(let i=0; i<50; i++) {
+            for(let i = 0; i < TOTAL_QUESTIONS; i++) {
                 if(state.answers[i] === questionsData[i].a) correct++;
             }
-            return (correct / 50) * 100;
+            return (correct / TOTAL_QUESTIONS) * 100;
         }
 
         function submitExam(status) {
             state.isExamActive = false;
             stopSiren();
             if(timerInterval) clearInterval(timerInterval);
+            if(autoNextTimer) clearTimeout(autoNextTimer);
             
-            // Stop Camera
             if(state.mediaStream) {
                 state.mediaStream.getTracks().forEach(track => track.stop());
                 els.floatCam.style.display = 'none';
             }
 
-            // Exit fullscreen safely
             if(document.fullscreenElement) {
                 document.exitFullscreen().catch(e=>{});
             }
 
             const score = calculateScore();
-            const answeredCount = state.answers.filter(a => a !== null).length;
+            const answeredCount = getAnsweredCount();
 
             switchPage('result');
             
@@ -781,7 +794,7 @@
             const rStats = document.getElementById('result-stats');
 
             if(status.includes('Diskualifikasi')) {
-                rTitle.textContent = "DIKUALIFIKASI";
+                rTitle.textContent = "DIDISKUALIFIKASI";
                 rTitle.className = "text-3xl font-bold mb-2 text-red-600";
                 rDesc.textContent = "Ujian Anda dihentikan paksa karena melakukan pelanggaran fatal (Meninggalkan halaman lebih dari batas maksimal).";
                 rIcon.innerHTML = `<svg class="w-16 h-16 text-red-500 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
@@ -792,11 +805,10 @@
                 rIcon.innerHTML = `<svg class="w-16 h-16 text-green-500 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
                 
                 document.getElementById('final-score').textContent = score;
-                document.getElementById('final-answered').textContent = `${answeredCount}/50`;
+                document.getElementById('final-answered').textContent = `${answeredCount}/${TOTAL_QUESTIONS}`;
                 rStats.classList.remove('hidden');
             }
 
-            // SIMULASI INTEGRASI GOOGLE SHEETS (Fetch API ke Webhook / Apps Script)
             sendToGoogleSheets({
                 timestamp: new Date().toLocaleString('id-ID'),
                 nama: state.nama,
@@ -804,7 +816,7 @@
                 skor: score,
                 status: status,
                 terjawab: answeredCount,
-                jawaban: JSON.stringify(state.answers)
+                jawaban: JSON.stringify(state.answers.slice(0, TOTAL_QUESTIONS))
             });
         }
 
@@ -824,15 +836,13 @@
             }
 
             try {
-                // Mengirim payload sebagai URL parameters / POST request (No-CORS)
                 await fetch(GOOGLE_SCRIPT_URL, {
                     method: 'POST',
-                    mode: 'no-cors', // Cegah error CORS di browser
+                    mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
                 
-                // no-cors tidak mereturn success code, jadi kita asumsikan berhasil jika tidak masuk ke block catch
                 syncStatus.classList.remove('animate-pulse');
                 syncStatus.classList.replace('text-blue-600', 'text-green-600');
                 syncStatus.textContent = "✓ Data berhasil dikirim ke Spreadsheet!";
@@ -843,7 +853,6 @@
                 console.error("Spreadsheet Sync Error:", err);
             }
         }
-
     </script>
 </body>
 </html>
